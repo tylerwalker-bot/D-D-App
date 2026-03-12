@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oravor RPG</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes dramaticRoll {
+            0% { transform: rotate(0deg) scale(1) translateY(0); }
+            25% { transform: rotate(100deg) scale(1.2) translateY(-10px); }
+            50% { transform: rotate(180deg) scale(1) translateY(0); }
+            75% { transform: rotate(260deg) scale(1.2) translateY(-10px); }
+            100% { transform: rotate(360deg) scale(1) translateY(0); }
+        }
+        .animate-dramatic-roll { animation: dramaticRoll 0.5s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+        
+        .pop-in { animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200">
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+        import { getFirestore, collection, addDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+        // --- FIREBASE INITIALIZATION ---
+        let firebaseConfig = { projectId: "dummy" };
+        try {
+            if (typeof __firebase_config !== 'undefined') {
+                firebaseConfig = JSON.parse(__firebase_config);
+            }
+        } catch (e) {
+            console.error("Error parsing firebase config", e);
+        }
+        
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        const { useState, useEffect, useRef } = React;
+
+        // --- ICONS ---
+        const SwordIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/></svg>
+        );
+        const ShieldIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        );
+        const HeartIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+        );
+        const CoinsIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
+        );
+        const StoreIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/></svg>
+        );
+        const BackpackIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M4 10v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9"/><path d="M10 2h4v4h-4z"/><path d="M4 10h16"/><path d="M8 10V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/><path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6"/></svg>
+        );
+        const RefreshIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        );
+        const DiceIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M16 8h.01"/><path d="M8 8h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/><path d="M12 12h.01"/></svg>
+        );
+        const TrophyIcon = ({ className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        );
+
+        // --- GAME DATA ---
+        const initialCharacter = {
+            stats: { STR: 0, DEX: 0, CON: 0, INT: 0, WIS: 0, CHA: 0 },
+            hp: 15,
+            maxHp: 15,
+            gold: 25,
+            inventory: ['Worn Longsword', 'Leather Armor', 'Rope', 'Torch']
+        };
+
+        const shopItems = [
+            { id: 'upg_sword', name: 'Sharpen Longsword', cost: 5, desc: 'Increases Strength (+1 STR)', apply: (c) => { c.stats.STR += 1; if (c.inventory[0] === 'Worn Longsword') c.inventory[0] = 'Sharpened Longsword'; } },
+            { id: 'upg_armor', name: 'Reinforce Armor', cost: 5, desc: 'Adds Plating (+5 Max HP, -1 DEX)', apply: (c) => { c.maxHp += 5; c.hp += 5; c.stats.DEX -= 1; if (c.inventory[1] === 'Leather Armor') c.inventory[1] = 'Reinforced Armor'; } },
+            { id: 'upg_boots', name: 'Elven Boots', cost: 5, desc: 'Improves Agility (+1 DEX)', apply: (c) => { c.stats.DEX += 1; if (!c.inventory.includes('Elven Boots')) c.inventory.push('Elven Boots'); } },
+            { id: 'upg_tome', name: 'Arcane Monocle', cost: 5, desc: 'Aids Investigation (+1 INT)', apply: (c) => { c.stats.INT += 1; if (!c.inventory.includes('Arcane Monocle')) c.inventory.push('Arcane Monocle'); } },
+            { id: 'upg_amulet', name: 'Blessed Amulet', cost: 5, desc: 'Enhances Intuition (+1 WIS)', apply: (c) => { c.stats.WIS += 1; if (!c.inventory.includes('Blessed Amulet')) c.inventory.push('Blessed Amulet'); } },
+            { id: 'upg_cloak', name: 'Velvet Cloak', cost: 5, desc: 'Boosts Presence (+1 CHA)', apply: (c) => { c.stats.CHA += 1; if (!c.inventory.includes('Velvet Cloak')) c.inventory.push('Velvet Cloak'); } },
+        ];
+
+        const campaigns = {
+            crypt: {
+                id: 'crypt',
+                title: "The Sunken Crypt of Oravor",
+                description: "A dark, flooded tomb filled with undead, treacherous waters, and ancient treasures. The cursed Crown of Oravor calls to you from the depths.",
+                startNode: "crypt_start",
+                merchantText: "Before braving the damp, rotting entrance of the Sunken Crypt, you find a hooded merchant resting on a mossy log. The croaking of ravens echoes in the misty woods around you."
+            },
+            spire: {
+                id: 'spire',
+                title: "The Scorched Spire",
+                description: "A towering volcanic peak inhabited by fire elementals, deranged cultists, and demons. You seek the legendary Ember Core hidden at its summit.",
+                startNode: "spire_start",
+                merchantText: "At the ash-covered base of the Spire, where the air shimmers with unbearable heat, a fire-scarred merchant tends to a small camp underneath an overhang of cooling magma."
+            }
+        };
+
+        const storyNodes = {
+            // ==========================================
+            // CAMPAIGN 1: THE SUNKEN CRYPT OF ORAVOR
+            // ==========================================
+            crypt_start: {
+                narrative: [
+                    "You stand before the gaping maw of the Sunken Crypt. Thick, thorny vines obscure the jagged stone archway, and the smell of stagnant water, wet earth, and ancient decay wafts from within.",
+                    "A cold, miserable rain begins to drizzle, chilling you to the bone. You know the legendary Crown of Oravor lies somewhere deep inside this forgotten labyrinth.",
+                    "The heavy stone doors to the antechamber have partially collapsed, leaving a massive pile of rubble blocking the main path, with only a dangerously narrow crevice remaining open."
+                ],
+                situation: "The crypt entrance is partially blocked by heavy stone debris.",
+                choices: [
+                    { id: 'crypt_force', text: "Plant your boots and heave the heavy stone debris out of the way.", type: "Aggressive", stat: "STR", dc: 12, successNode: "crypt_entrance_success", failNode: "crypt_entrance_fail" },
+                    { id: 'crypt_squeeze', text: "Suck in your breath and carefully squeeze through the jagged, narrow gap.", type: "Creative", stat: "DEX", dc: 11, successNode: "crypt_entrance_success", failNode: "crypt_entrance_fail" }
+                ]
+            },
+            crypt_entrance_success: {
+                narrative: [
+                    "With a burst of exertion, you make it past the treacherous entrance unharmed. The sounds of the outside storm fade, replaced by the eerie dripping of condensation.",
+                    "You find yourself staring down a long, downward-sloping tunnel. The walls are slick with glowing bioluminescent moss."
+                ],
+                situation: "You have breached the outer defenses.",
+                choices: [ { id: 'crypt_fwd', text: "Light your torch and descend deeper into the gloom.", type: "Safe", nextNode: "crypt_waterway" } ]
+            },
+            crypt_entrance_fail: {
+                damage: 3,
+                narrative: [
+                    "You struggle violently with the entrance. Jagged rocks tear at your clothing and scrape your flesh, leaving shallow, stinging cuts on your arms and ribs.",
+                    "Panting and bruised, you tumble forward into the dark, downward-sloping tunnel, the sounds of your clumsy entry echoing loudly into the depths."
+                ],
+                situation: "Your rough entry alerts the denizens below, and you take minor damage.",
+                choices: [ { id: 'crypt_fwd', text: "Bind your scrapes and descend deeper into the gloom.", type: "Safe", nextNode: "crypt_waterway" } ]
+            },
+            crypt_waterway: {
+                narrative: [
+                    "The tunnel opens into a massive, cavernous subterranean lake. The water is pitch-black and eerily still. A faint, pale light glows from a distant archway on the opposite side of the water.",
+                    "Scattered along the shore are rotting wooden planks and rusted iron bands—the remains of an ancient ferry system, long destroyed.",
+                    "You must cross the water to proceed, but you can see unnatural ripples disturbing the surface."
+                ],
+                situation: "A dark, subterranean lake blocks your path.",
+                choices: [
+                    { id: 'crypt_swim', text: "Strip off heavy gear and attempt to swim across the freezing water.", type: "Aggressive", stat: "CON", dc: 13, successNode: "crypt_waterway_success", failNode: "crypt_waterway_fail" },
+                    { id: 'crypt_raft', text: "Use your rope and the scattered debris to construct a makeshift raft.", type: "Creative", stat: "INT", dc: 12, successNode: "crypt_waterway_success", failNode: "crypt_waterway_fail" }
+                ]
+            },
+            crypt_waterway_success: {
+                goldChange: 5,
+                narrative: [
+                    "Your approach works perfectly. As you cross, pale, ghostly hands reach up from the depths, but you navigate swiftly enough to avoid their freezing grasp.",
+                    "You arrive on the far shore, soaked but unharmed. Gleaming in the shallow mud near the bank, you spot a few silver coins dropped by a previous, less fortunate adventurer."
+                ],
+                situation: "You safely crossed the ghostly lake.",
+                choices: [ { id: 'crypt_fwd2', text: "Shake off the water and enter the next chamber.", type: "Safe", nextNode: "crypt_puzzle" } ]
+            },
+            crypt_waterway_fail: {
+                damage: 4,
+                narrative: [
+                    "Disaster strikes halfway across. The freezing water numbs your limbs, and decaying, spectral hands break the surface, grabbing at your boots and dragging you down.",
+                    "You violently thrash your way to the far shore, but you swallow foul water and the chilling touch of the undead drains some of your life force."
+                ],
+                situation: "You barely survived the crossing.",
+                choices: [ { id: 'crypt_fwd2', text: "Cough up the foul water and stumble into the next chamber.", type: "Safe", nextNode: "crypt_puzzle" } ]
+            },
+            crypt_puzzle: {
+                narrative: [
+                    "The next chamber is a circular room with no obvious exit. In the center stands a stone pedestal holding two large, heavy levers.",
+                    "The wall is adorned with a massive, intricate mural depicting a lunar eclipse. Underneath the mural is an inscription written in a dead, forgotten tongue.",
+                    "One lever is adorned with a radiant sun motif, the other with a weeping silver moon. The air in the room feels heavy with latent magic."
+                ],
+                situation: "A magical seal blocks the way forward.",
+                choices: [
+                    { id: 'crypt_translate', text: "Study the mural and try to translate the ancient syntax.", type: "Creative", stat: "INT", dc: 14, successNode: "crypt_puzzle_success", failNode: "crypt_puzzle_fail" },
+                    { id: 'crypt_sense', text: "Close your eyes and try to feel the flow of the magical currents.", type: "Creative", stat: "WIS", dc: 13, successNode: "crypt_puzzle_success", failNode: "crypt_puzzle_fail" }
+                ]
+            },
+            crypt_puzzle_success: {
+                narrative: [
+                    "You discern the correct path: the moon must embrace the darkness. You pull the silver moon lever.",
+                    "With a deep, grinding rumble, the mural slowly splits down the middle and slides apart, revealing a grand hallway leading deeper into the crypt."
+                ],
+                situation: "The seal is broken. The path is open.",
+                choices: [ { id: 'crypt_fwd3', text: "Proceed into the Grand Hall.", type: "Safe", nextNode: "crypt_hall_encounter" } ]
+            },
+            crypt_puzzle_fail: {
+                damage: 5,
+                narrative: [
+                    "You make your best guess and heave the sun lever. Instantly, the runes on the wall flare a blinding, searing red.",
+                    "A shockwave of necrotic energy blasts from the pedestal, throwing you across the room and burning your lungs.",
+                    "As you recover, the mural shatters to pieces, revealing the hallway behind it, but at a painful cost."
+                ],
+                situation: "You triggered a necrotic trap.",
+                choices: [ { id: 'crypt_fwd3', text: "Groan, pick yourself up, and proceed to the Grand Hall.", type: "Safe", nextNode: "crypt_hall_encounter" } ]
+            },
+            crypt_hall_encounter: {
+                narrative: [
+                    "You step into the Grand Hall. The floor is submerged in knee-deep murky water. Ancient pillars, cracked and covered in barnacles, hold up a vaulted ceiling lost in darkness.",
+                    "Suddenly, the water violently ripples. Three skeletal warriors rise from the depths, rust-covered swords drawn. Behind them, a robed Necromancer Acolyte begins chanting a dark spell.",
+                    "Their eye sockets glow with a malevolent blue light, fixing their gaze upon you."
+                ],
+                situation: "An undead ambush blocks the hall!",
+                choices: [
+                    { id: 'crypt_fight', text: "Charge through the water and strike the Acolyte first!", type: "Aggressive", stat: "STR", dc: 15, successNode: "crypt_trap", failNode: "crypt_fight_fail" },
+                    { id: 'crypt_turn', text: "Channel your willpower to disrupt the Acolyte's magic.", type: "Creative", stat: "CHA", dc: 14, successNode: "crypt_trap", failNode: "crypt_fight_fail" }
+                ]
+            },
+            crypt_fight_fail: {
+                damage: 6,
+                narrative: [
+                    "The water slows your movements. The Acolyte finishes his spell, sending a bolt of dark lightning into your chest, while the skeletons slash at your legs.",
+                    "Through sheer desperation and pain, you manage to shatter the undead and decapitate the cultist, but your blood now mingles with the murky water."
+                ],
+                situation: "You survived the ambush, but you are severely wounded.",
+                choices: [ { id: 'crypt_fwd4', text: "Limp further down the hall, clutching your wounds.", type: "Safe", nextNode: "crypt_trap" } ]
+            },
+            crypt_trap: {
+                itemAdd: "Acolyte's Ring",
+                goldChange: 5,
+                narrative: [
+                    "Leaving the shattered bones behind, you loot an enchanted ring and some gold coins from the defeated Acolyte's corpse.",
+                    "The hall narrows into a tight, stone-paved corridor. As you take your first step, you hear a loud *click* from the floor tiles.",
+                    "Massive, rusted iron scythes suddenly drop from slits in the ceiling, swinging back and forth like pendulums of death across the entire hallway."
+                ],
+                situation: "A deadly trap corridor stands before the inner sanctum.",
+                choices: [
+                    { id: 'crypt_dodge', text: "Time the swings and leap gracefully through the blades.", type: "Creative", stat: "DEX", dc: 14, successNode: "crypt_boss_door", failNode: "crypt_trap_fail" },
+                    { id: 'crypt_tank', text: "Raise your shield and brace to endure the glancing blows.", type: "Aggressive", stat: "CON", dc: 15, successNode: "crypt_boss_door", failNode: "crypt_trap_fail" }
+                ]
+            },
+            crypt_trap_fail: {
+                damage: 7,
+                narrative: [
+                    "Your timing is off. A heavy, rusted scythe catches your shoulder, slicing through armor and flesh with brutal force.",
+                    "You are thrown to the ground, bleeding heavily. You crawl the rest of the way, desperate to escape the swinging blades."
+                ],
+                situation: "The trap has grievously wounded you.",
+                choices: [ { id: 'crypt_fwd5', text: "Drag yourself to the massive doors at the end of the corridor.", type: "Safe", nextNode: "crypt_boss_door" } ]
+            },
+            crypt_boss_door: {
+                goldChange: 5,
+                narrative: [
+                    "You finally reach the end of the corridor. You find a small pouch tucked in an alcove containing some extra gold.",
+                    "Before you stand the massive, iron-bound doors to the inner sanctum. They are slightly ajar, and a sickly, pulsing green light spills out onto the floor.",
+                    "The air is freezing, and you can hear a raspy, disembodied voice whispering promises of power and death."
+                ],
+                situation: "The Lich King awaits in the final chamber.",
+                choices: [ { id: 'crypt_enter_boss', text: "Kick the doors open and face your destiny.", type: "Safe", nextNode: "crypt_boss" } ]
+            },
+            crypt_boss: {
+                narrative: [
+                    "Inside, the Lich King of Oravor floats above an altar of black bone. Upon his withered brow sits the Crown of Oravor, radiating dark, corrupted magic.",
+                    "\"Another morsel for the dark,\" his voice echoes directly in your mind, vibrating against your skull. He raises a twisted staff, gathering a storm of necrotic energy.",
+                    "Souls of the damned swirl around him, creating a vortex of chilling wind that threatens to freeze you where you stand."
+                ],
+                situation: "The Lich King begins his assault!",
+                choices: [
+                    { id: 'crypt_smite', text: "Leap through the vortex and strike the Lich with everything you have!", type: "Aggressive", stat: "STR", dc: 17, successNode: "crypt_victory", failNode: "crypt_boss_fail" },
+                    { id: 'crypt_phylactery', text: "Ignore the Lich and smash the glowing skull on the altar—his power source!", type: "Creative", stat: "INT", dc: 16, successNode: "crypt_victory", failNode: "crypt_boss_fail" }
+                ]
+            },
+            crypt_boss_fail: {
+                damage: 8,
+                narrative: [
+                    "Your attack is deflected by a shield of solid ice. The Lich King counters, blasting you with a concentrated beam of dark energy.",
+                    "You are thrown across the room, smashing into a stone pillar. Your vision blurs as frost begins to creep up your limbs.",
+                    "The Lich King floats closer, raising his staff for the final, executing blow."
+                ],
+                situation: "You are on the brink of death. You have one last chance.",
+                choices: [
+                    { id: 'crypt_resist', text: "Draw upon your deepest reserves, roar in defiance, and counter-attack!", type: "Aggressive", stat: "CON", dc: 16, successNode: "crypt_victory", failNode: "crypt_death" }
+                ]
+            },
+            crypt_death: {
+                damage: 999,
+                narrative: [
+                    "Your strength completely fails you. The cold penetrates your heart, stopping it instantly.",
+                    "The Lich King's magic consumes your soul entirely. As your vision fades to black, you feel your flesh rotting away.",
+                    "You will stand guard in the Sunken Crypt forever, a mindless slave to the Crown."
+                ],
+                situation: "You have perished in the depths. (Game Over)",
+                choices: []
+            },
+            crypt_victory: {
+                goldChange: 5,
+                narrative: [
+                    "Your strike lands true! A deafening shatter echoes through the chamber as the Lich King's magical ward breaks.",
+                    "The undead lord shrieks in agony as his skeletal form disintegrates into a pile of gray ash, leaving only the gleaming Crown of Oravor clattering to the stone floor, along with a few gold coins.",
+                    "You quickly secure the artifact in your pack. The crypt begins to rumble and collapse around you without the Lich's magic to sustain it. You sprint back through the halls, bursting out into the rainy forest a hero."
+                ],
+                situation: "You have conquered the Sunken Crypt and claimed the Crown! (You Win!)",
+                choices: []
+            },
+
+            // ==========================================
+            // CAMPAIGN 2: THE SCORCHED SPIRE
+            // ==========================================
+            spire_start: {
+                narrative: [
+                    "The heat is absolutely suffocating. You stand before the Scorched Spire, a jagged, towering mountain of black obsidian, veined with rivers of flowing magma.",
+                    "The air smells of sulfur and ozone. The massive brass gates at the entrance are locked tight and glowing faintly cherry-red from the ambient heat inside.",
+                    "Above the gates, a treacherous, narrow goat-path winds up the side of the sheer obsidian cliff, though sharp, hot winds threaten to blow anyone off the edge."
+                ],
+                situation: "You must find a way inside before the volcanic fumes overwhelm you.",
+                choices: [
+                    { id: 'spire_smash', text: "Wrap your hands in thick cloth, heave against the brass gates, and force them open.", type: "Aggressive", stat: "STR", dc: 13, successNode: "spire_enter_success", failNode: "spire_enter_fail" },
+                    { id: 'spire_climb', text: "Risk the jagged cliffs and scale the side to look for an upper entry window.", type: "Creative", stat: "DEX", dc: 14, successNode: "spire_enter_success", failNode: "spire_enter_fail" }
+                ]
+            },
+            spire_enter_success: {
+                narrative: [
+                    "You push through the extreme physical strain, conquering the obstacle before you with masterful skill.",
+                    "You find yourself inside a massive, searing cavern. Lava flows lazily in deep trenches along the floor, illuminating the room in a harsh, shifting red glare."
+                ],
+                situation: "You are inside the Spire. The heat is intense.",
+                choices: [ { id: 'spire_fwd', text: "Wipe the sweat from your eyes and move deeper.", type: "Safe", nextNode: "spire_bridge" } ]
+            },
+            spire_enter_fail: {
+                damage: 4,
+                narrative: [
+                    "You struggle against the harsh environment. Your grip slips, and you fall hard against the searing hot stones, badly burning your hands and bruising your ribs.",
+                    "Gasping through the intense pain and choking on ash, you eventually manage to pry a loose grate open and tumble inside."
+                ],
+                situation: "You made it inside, but suffered painful burns in the process.",
+                choices: [ { id: 'spire_fwd', text: "Bandage your blistered hands and move deeper.", type: "Safe", nextNode: "spire_bridge" } ]
+            },
+            spire_bridge: {
+                narrative: [
+                    "Your path is cut off by a vast chasm filled with bubbling, spitting magma. The only way across is a crumbling bridge made of porous, fragile obsidian.",
+                    "As you step onto the bridge, the cavern roof echoes with high-pitched shrieks. A swarm of Magma Bats—creatures wreathed in actual fire—dives toward you from the stalactites.",
+                    "The bridge is too unstable for sudden, heavy movements."
+                ],
+                situation: "Flaming bats dive-bomb you on a fragile bridge!",
+                choices: [
+                    { id: 'spire_bat_dodge', text: "Carefully weave and dodge their attacks while crossing.", type: "Creative", stat: "DEX", dc: 15, successNode: "spire_bridge_success", failNode: "spire_bridge_fail" },
+                    { id: 'spire_bat_roar', text: "Slam your weapon on your shield and roar to intimidate them!", type: "Aggressive", stat: "CHA", dc: 13, successNode: "spire_bridge_success", failNode: "spire_bridge_fail" }
+                ]
+            },
+            spire_bridge_success: {
+                goldChange: 5,
+                narrative: [
+                    "Your tactic works flawlessly. The bats scatter back into the dark crevices of the ceiling, leaving you to cross the fragile bridge in peace.",
+                    "On the other side, you spot a half-melted lockbox containing a few preserved gold coins."
+                ],
+                situation: "You successfully crossed the chasm.",
+                choices: [ { id: 'spire_fwd2', text: "Pocket the gold and begin the steep ascent.", type: "Safe", nextNode: "spire_ascent" } ]
+            },
+            spire_bridge_fail: {
+                damage: 5,
+                narrative: [
+                    "The bats swarm you relentlessly. Several of them latch onto your armor, their fiery bodies searing your skin.",
+                    "You panic and sprint across the bridge, nearly causing it to collapse under your weight. You make it across, but the burns are agonizing."
+                ],
+                situation: "You crossed, but the bats inflicted severe burns.",
+                choices: [ { id: 'spire_fwd2', text: "Smother the flames on your clothes and begin the steep ascent.", type: "Safe", nextNode: "spire_ascent" } ]
+            },
+            spire_ascent: {
+                narrative: [
+                    "You begin to climb a winding, spiral staircase carved directly into the inner wall of the volcano. The higher you go, the thicker the toxic volcanic gases become.",
+                    "A dense cloud of yellow sulfur gas suddenly erupts from a vent ahead, completely blocking the stairs. Breathing it in would be fatal.",
+                    "You cannot see through the cloud, but you must pass through to reach the upper levels."
+                ],
+                situation: "A cloud of toxic volcanic gas blocks your ascent.",
+                choices: [
+                    { id: 'spire_breath', text: "Take a massive breath, close your eyes, and sprint through blindly.", type: "Aggressive", stat: "CON", dc: 15, successNode: "spire_ascent_success", failNode: "spire_ascent_fail" },
+                    { id: 'spire_observe', text: "Study the air currents to find pockets of breathable air.", type: "Creative", stat: "WIS", dc: 14, successNode: "spire_ascent_success", failNode: "spire_ascent_fail" }
+                ]
+            },
+            spire_ascent_success: {
+                narrative: [
+                    "You navigate the hazard with incredible resilience. You emerge on the other side of the gas cloud gasping for clean air, but your lungs are clear.",
+                    "You have reached the antechamber of the peak. The heat here is so intense that the air visually ripples and distorts."
+                ],
+                situation: "You survived the toxic ascent.",
+                choices: [ { id: 'spire_fwd3', text: "Enter the Antechamber.", type: "Safe", nextNode: "spire_hall" } ]
+            },
+            spire_ascent_fail: {
+                damage: 6,
+                narrative: [
+                    "You misjudge the hazard. You are forced to inhale the toxic sulfur gas halfway through. It burns your throat and fills your lungs with fiery agony.",
+                    "You collapse on the other side of the cloud, violently coughing up black soot. It takes several minutes before you can stand again."
+                ],
+                situation: "The toxic gas has poisoned and weakened you.",
+                choices: [ { id: 'spire_fwd3', text: "Stagger weakly into the Antechamber.", type: "Safe", nextNode: "spire_hall" } ]
+            },
+            spire_hall: {
+                narrative: [
+                    "The antechamber is guarded. A massive Hell Hound, a beast made of charred bone and magma, is chained near the only doorway leading upward.",
+                    "It gnaws on an enormous, blackened femur. It hasn't noticed you yet, but its three heads are constantly sniffing the blistering air.",
+                    "The chains give it enough slack to easily block the door."
+                ],
+                situation: "A three-headed Hell Hound blocks the door.",
+                choices: [
+                    { id: 'spire_hound_sneak', text: "Toss a piece of dried rations into a corner to distract it and sneak past.", type: "Creative", stat: "DEX", dc: 14, successNode: "spire_cultist", failNode: "spire_hound_fail" },
+                    { id: 'spire_hound_fight', text: "Draw your weapon and charge the beast before it can howl!", type: "Aggressive", stat: "STR", dc: 15, successNode: "spire_cultist", failNode: "spire_hound_fail" }
+                ]
+            },
+            spire_hound_fail: {
+                damage: 6,
+                narrative: [
+                    "Your attempt fails disastrously! The Hell Hound spots you instantly and lunges, its fiery jaws clamping down viciously on your arm.",
+                    "A brutal struggle ensues. You manage to kick the beast backward and sever its chain with a desperate strike, causing it to flee, but you are badly wounded."
+                ],
+                situation: "You survived the beast, but took heavy damage.",
+                choices: [ { id: 'spire_up', text: "Bind your bleeding arm and step through the doorway.", type: "Safe", nextNode: "spire_cultist" } ]
+            },
+            spire_cultist: {
+                itemAdd: "Flame Resistant Cloak",
+                narrative: [
+                    "You find a Flame Resistant Cloak resting on a rack near the door, a small mercy in this inferno.",
+                    "Beyond the door, you find a Fanatic of the Flame—a crazed human cultist covered in burn scars. He is chanting loudly, attempting to summon minor fire elementals to block your path.",
+                    "\"The Ember Core belongs to the Master!\" he screams, spotting you. \"Burn, intruder!\""
+                ],
+                situation: "A crazed cultist is summoning elementals!",
+                choices: [
+                    { id: 'spire_intimidate', text: "Roar back at him, demanding he step aside or face your wrath.", type: "Creative", stat: "CHA", dc: 15, successNode: "spire_boss_door", failNode: "spire_cultist_fail" },
+                    { id: 'spire_bash', text: "Sprint forward and bash him with your weapon to interrupt the spell.", type: "Aggressive", stat: "STR", dc: 14, successNode: "spire_boss_door", failNode: "spire_cultist_fail" }
+                ]
+            },
+            spire_cultist_fail: {
+                damage: 5,
+                narrative: [
+                    "You fail to stop his chanting in time. Two small, volatile fire elementals manifest and immediately hurl explosive spheres of flame at you.",
+                    "You dive out of the way, but the blast catches your side. You scramble up and finally dispatch the cultist and his minions, breathing heavily."
+                ],
+                situation: "The cultist's magic caught you off guard.",
+                choices: [ { id: 'spire_fwd4', text: "Kick the doors to the Summit open.", type: "Safe", nextNode: "spire_boss_door" } ]
+            },
+            spire_boss_door: {
+                goldChange: 5,
+                narrative: [
+                    "You loot the defeated cultist, securing a small pouch of 5 gold.",
+                    "You stand before the final threshold: a massive archway open to the volcanic sky above. Thunder rumbles through the thick ash clouds.",
+                    "Beyond the archway is the Peak of the Spire, a flat plateau surrounded by sheer drops into molten lava."
+                ],
+                situation: "The Master of the Spire awaits.",
+                choices: [ { id: 'spire_enter_boss', text: "Step onto the peak and face the Master.", type: "Safe", nextNode: "spire_boss" } ]
+            },
+            spire_boss: {
+                narrative: [
+                    "In the center of the plateau floats an Efreeti—a towering genie composed entirely of swirling fire and molten brass armor. He wields a scimitar of pure, blinding white flame.",
+                    "Behind the Efreeti rests an altar of black glass, upon which sits the mythical Ember Core, pulsing like a captured star.",
+                    "\"You have climbed high, insect,\" the Efreeti booms, a sound like a roaring furnace. \"Now, burn to ash!\" He sweeps his scimitar, sending a wave of fire toward you."
+                ],
+                situation: "The Efreeti attacks!",
+                choices: [
+                    { id: 'spire_boss_fight', text: "Meet its flaming blade head-on with a devastating strike!", type: "Aggressive", stat: "STR", dc: 17, successNode: "spire_victory", failNode: "spire_boss_fail" },
+                    { id: 'spire_boss_magic', text: "Use your knowledge of magic to disrupt the genie's elemental form!", type: "Creative", stat: "INT", dc: 16, successNode: "spire_victory", failNode: "spire_boss_fail" }
+                ]
+            },
+            spire_boss_fail: {
+                damage: 8,
+                narrative: [
+                    "The Efreeti parries your attack with effortless grace and kicks you squarely in the chest. You fly backward, skidding dangerously close to the edge of the plateau.",
+                    "You look down into the churning lava hundreds of feet below. The fire genie approaches slowly, raising its white-hot scimitar for the execution."
+                ],
+                situation: "You are near death and cornered at the edge of the volcano.",
+                choices: [
+                    { id: 'spire_boss_desperate', text: "Attempt one final, desperate counter-attack with all your remaining strength!", type: "Aggressive", stat: "CON", dc: 16, successNode: "spire_victory", failNode: "spire_desperate_fail" },
+                    { id: 'spire_flee', text: "Give up the quest and leap off the spire into the ash clouds below to escape!", type: "Safe", nextNode: "spire_flee" }
+                ]
+            },
+            spire_desperate_fail: {
+                damage: 8,
+                narrative: [
+                    "Your desperate attack is too slow. The Efreeti laughs as his blade connects, searing through your armor, flesh, and bone in a devastating, blinding flash of heat.",
+                    "Your vision instantly goes black as the unbearable pain consumes you."
+                ],
+                situation: "You fall to the scorched stones, dead.",
+                choices: [ { id: 'spire_flee2', text: "Your body falls into the volcano...", type: "Safe", nextNode: "spire_death" } ]
+            },
+            spire_death: {
+                damage: 999,
+                narrative: [
+                    "You have been incinerated by the Master of the Spire.",
+                    "Your ashes will drift on the volcanic winds forever, and the Ember Core remains protected."
+                ],
+                situation: "You have perished. (Game Over)",
+                choices: []
+            },
+            spire_victory: {
+                goldChange: 5,
+                narrative: [
+                    "With a masterstroke, you pierce the Efreeti's blazing chest plate, striking its molten heart. The genie screams, a sound of rushing wind and cracking stone.",
+                    "Its form violently implodes, sucking the flames inward before exploding into a harmless shower of cooling embers. You claim 5 gold from its molten remains.",
+                    "You step forward, exhausted and burned, and lift the Ember Core from the altar. Its immense warmth is no longer oppressive, but comforting and deeply empowering."
+                ],
+                situation: "You claimed the legendary Ember Core! (You Win!)",
+                choices: []
+            },
+            spire_flee: {
+                narrative: [
+                    "Knowing you cannot win this fight, you abandon your pride. You leap off the edge of the plateau, plunging into the thick, suffocating ash clouds below.",
+                    "Using your rope, your wits, and a terrifying slide down a scree slope, you somehow manage to survive the descent back to the base of the mountain.",
+                    "You escape with your life, but you are broken, and the Spire remains unconquered."
+                ],
+                situation: "You survived, but failed your quest. (Game Over)",
+                choices: []
+            }
+        };
+
+        const App = () => {
+            const [user, setUser] = useState(null);
+            const [gamePhase, setGamePhase] = useState('menu'); // 'menu' | 'shop' | 'story' | 'leaderboard'
+            const [currentCampaignId, setCurrentCampaignId] = useState(null);
+            const [hasStarted, setHasStarted] = useState(false);
+            const [character, setCharacter] = useState(JSON.parse(JSON.stringify(initialCharacter)));
+            const [currentNodeId, setCurrentNodeId] = useState('');
+            const [actionLog, setActionLog] = useState([]);
+            
+            const [rollingStatus, setRollingStatus] = useState(null);
+            const [rollState, setRollState] = useState(null);
+            
+            // Cloud Leaderboard State initialized empty
+            const [leaderboard, setLeaderboard] = useState([]);
+            const [playerName, setPlayerName] = useState("");
+            const [hasSubmittedScore, setHasSubmittedScore] = useState(false);
+
+            const logContainerRef = useRef(null);
+
+            // --- FIREBASE AUTHENTICATION & LISTENERS ---
+            useEffect(() => {
+                const initAuth = async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    } catch (error) {
+                        console.error("Authentication Error", error);
+                    }
+                };
+                initAuth();
+                
+                const unsubscribe = onAuthStateChanged(auth, setUser);
+                return () => unsubscribe();
+            }, []);
+
+            useEffect(() => {
+                // Guard: only fetch data if user is authenticated
+                if (!user) return;
+                
+                const publicRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                
+                const unsubscribe = onSnapshot(publicRef, (snapshot) => {
+                    const entries = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    // Sort locally as per strict database rules (no complex backend queries)
+                    entries.sort((a, b) => b.gold - a.gold);
+                    setLeaderboard(entries);
+                }, (error) => {
+                    console.error("Firestore error while reading leaderboard:", error);
+                });
+                
+                return () => unsubscribe();
+            }, [user]);
+
+
+            // Scroll to bottom of log
+            useEffect(() => {
+                if (logContainerRef.current) {
+                    logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
+                }
+            }, [actionLog]);
+
+            const addLog = (text, type = 'info') => {
+                setActionLog(prev => [...prev, { type, text }]);
+            };
+
+            // --- MENU LOGIC ---
+            const selectCampaign = (campaignId) => {
+                setCurrentCampaignId(campaignId);
+                setCharacter(JSON.parse(JSON.stringify(initialCharacter)));
+                setGamePhase('shop');
+                setHasStarted(false);
+                setHasSubmittedScore(false);
+                setPlayerName("");
+                const campaign = campaigns[campaignId];
+                setCurrentNodeId(campaign.startNode);
+                setActionLog([{ type: 'info', text: `Selected Campaign: ${campaign.title}` }]);
+            };
+
+            // --- SHOP LOGIC ---
+            const handlePurchase = (item) => {
+                if (character.gold >= item.cost) {
+                    let newChar = { ...character, stats: { ...character.stats }, inventory: [...character.inventory] };
+                    newChar.gold -= item.cost;
+                    item.apply(newChar);
+                    setCharacter(newChar);
+                    addLog(`Bought ${item.name} for ${item.cost}g.`, 'success');
+                }
+            };
+
+            const startGame = () => {
+                setHasStarted(true);
+                setGamePhase('story');
+                addLog(`You leave the merchant behind and approach ${campaigns[currentCampaignId].title}...`, 'info');
+            };
+
+            // --- STORY LOGIC ---
+            const applyConsequences = (choice, success, charState) => {
+                let nextId = success ? (choice.successNode || choice.nextNode) : choice.failNode;
+                if (choice.type === 'Safe') nextId = choice.nextNode;
+
+                const nextNode = storyNodes[nextId];
+                
+                let newChar = { 
+                    ...charState, 
+                    stats: { ...charState.stats }, 
+                    inventory: [...charState.inventory] 
+                };
+
+                if (choice.type !== 'Safe') {
+                    if (success) {
+                        newChar.stats[choice.stat] += 1;
+                        addLog(`Success! Your ${choice.stat} permanently increased by 1.`, 'success');
+                    } else {
+                        newChar.stats[choice.stat] -= 1;
+                        addLog(`Failure. Your ${choice.stat} permanently decreased by 1.`, 'danger');
+                    }
+                }
+
+                if (nextNode.damage) {
+                    newChar.hp -= nextNode.damage;
+                    addLog(`You took ${nextNode.damage > 100 ? 'fatal' : nextNode.damage} damage!`, 'danger');
+                }
+                if (nextNode.goldChange) {
+                    newChar.gold += nextNode.goldChange;
+                    addLog(`You found ${nextNode.goldChange} gold!`, 'success');
+                }
+                if (nextNode.itemAdd) {
+                    newChar.inventory.push(nextNode.itemAdd);
+                    addLog(`Obtained item: ${nextNode.itemAdd}!`, 'success');
+                }
+
+                setCharacter(newChar);
+                setCurrentNodeId(nextId);
+                setRollingStatus(null);
+                setRollState(null);
+            };
+
+            const handleChoice = (choice) => {
+                if (choice.type !== 'Safe') {
+                    setRollingStatus('rolling');
+                    
+                    const roll = Math.floor(Math.random() * 20) + 1;
+                    const modifier = character.stats[choice.stat];
+                    const total = roll + modifier;
+                    const success = total >= choice.dc;
+
+                    setRollState({ result: total, base: roll, mod: modifier, stat: choice.stat, success, dc: choice.dc });
+
+                    setTimeout(() => {
+                        setRollingStatus('result');
+                        addLog(`Rolled ${choice.stat} check: ${roll} + ${modifier} = ${total} (DC ${choice.dc})`, success ? 'success' : 'danger');
+
+                        setTimeout(() => {
+                            applyConsequences(choice, success, character);
+                        }, 2000);
+                    }, 1000);
+
+                } else {
+                    addLog(`Action: ${choice.text}`, 'info');
+                    applyConsequences(choice, true, character);
+                }
+            };
+
+            const restartGame = () => {
+                setCharacter(JSON.parse(JSON.stringify(initialCharacter)));
+                const campaign = campaigns[currentCampaignId];
+                setCurrentNodeId(campaign.startNode);
+                setGamePhase('shop');
+                setHasStarted(false);
+                setHasSubmittedScore(false);
+                setPlayerName("");
+                setActionLog([{ type: 'info', text: 'Game restarted. You find yourself back with the merchant.' }]);
+                setRollingStatus(null);
+                setRollState(null);
+            };
+
+            const returnToMenu = () => {
+                setGamePhase('menu');
+                setCurrentCampaignId(null);
+                setHasStarted(false);
+                setRollingStatus(null);
+                setRollState(null);
+                setActionLog([]);
+                setHasSubmittedScore(false);
+                setPlayerName("");
+            };
+
+            // --- CLOUD LEADERBOARD LOGIC ---
+            const submitToLeaderboard = async () => {
+                if (!playerName.trim() || !user) return;
+                
+                const newEntry = {
+                    name: playerName.trim(),
+                    campaign: campaigns[currentCampaignId].title,
+                    gold: character.gold,
+                    date: new Date().toLocaleDateString(),
+                    userId: user.uid
+                };
+
+                try {
+                    const publicRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                    await addDoc(publicRef, newEntry);
+                    setHasSubmittedScore(true);
+                    addLog(`Your legacy has been saved to the Cloud!`, 'success');
+                } catch (error) {
+                    console.error("Error saving score: ", error);
+                    addLog(`Network error saving score.`, 'danger');
+                }
+            };
+
+            // --- RENDER HELPERS ---
+            const renderSidebar = () => (
+                <div className="w-full md:w-1/3 flex flex-col gap-4">
+                    <div className="bg-slate-800 rounded-xl p-5 shadow-xl border border-slate-700">
+                        <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2 border-b border-slate-700 pb-2">
+                            <ShieldIcon /> Character Profile
+                        </h2>
+                        
+                        <div className="mb-4">
+                            <div className="flex justify-between text-sm mb-1 text-slate-300">
+                                <span className="flex items-center gap-1 font-semibold"><HeartIcon className="text-rose-500 w-4 h-4"/> Health</span>
+                                <span>{Math.max(0, character.hp)} / {character.maxHp}</span>
+                            </div>
+                            <div className="w-full bg-slate-900 rounded-full h-3 border border-slate-700">
+                                <div className={`h-full rounded-full transition-all duration-500 ${character.hp > character.maxHp/2 ? 'bg-emerald-500' : 'bg-rose-500'}`} style={{ width: `${Math.max(0, (character.hp / character.maxHp) * 100)}%` }}></div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 mb-4 text-amber-400 font-bold bg-slate-900/50 p-2 rounded-lg border border-slate-700">
+                            <CoinsIcon /> {character.gold} Gold
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 mb-6">
+                            {Object.entries(character.stats).map(([stat, val]) => (
+                                <div key={stat} className="bg-slate-900 px-3 py-2 rounded-lg text-sm border border-slate-700 flex justify-between items-center shadow-inner">
+                                    <span className="text-slate-400 font-bold">{stat}</span>
+                                    <span className={`font-mono ${val > 0 ? 'text-emerald-400' : val < 0 ? 'text-rose-400' : 'text-white'}`}>
+                                        {val >= 0 ? `+${val}` : val}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-400 uppercase mb-2 flex items-center gap-2"><BackpackIcon className="w-4 h-4"/> Inventory</h3>
+                            <ul className="space-y-1">
+                                {character.inventory.map((item, idx) => (
+                                    <li key={idx} className="text-sm text-indigo-200 bg-slate-700/30 px-2 py-1 rounded border border-slate-700/50">{item}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div className="bg-slate-800 rounded-xl p-5 shadow-xl border border-slate-700 flex-1 flex flex-col min-h-[250px]">
+                        <h2 className="text-lg font-bold text-white mb-3 border-b border-slate-700 pb-2">Adventure Log</h2>
+                        <div ref={logContainerRef} className="flex-1 overflow-y-auto space-y-2 pr-2 text-sm font-mono scroll-smooth">
+                            {actionLog.map((log, idx) => (
+                                <div key={idx} className={`p-2 rounded border-l-2 ${
+                                    log.type === 'success' ? 'bg-emerald-900/20 text-emerald-400 border-emerald-500' :
+                                    log.type === 'danger' ? 'bg-rose-900/20 text-rose-400 border-rose-500' :
+                                    'bg-slate-900/50 text-slate-300 border-slate-600'
+                                }`}>
+                                    {log.text}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // --- RENDER PHASE: LEADERBOARD ---
+            if (gamePhase === 'leaderboard') {
+                return (
+                    <div className="min-h-screen bg-slate-900 text-slate-200 font-sans p-4 flex flex-col items-center py-12 relative overflow-hidden">
+                        <div className="absolute top-0 right-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                        <div className="z-10 w-full max-w-4xl fade-in">
+                            <div className="flex flex-col items-center mb-10">
+                                <TrophyIcon className="w-16 h-16 text-amber-400 mb-4" />
+                                <h1 className="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-amber-500 tracking-tight">
+                                    Hall of Fame
+                                </h1>
+                                <p className="text-slate-400 mt-2">Only those who survive a campaign may leave their mark here.</p>
+                            </div>
+
+                            <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 overflow-hidden mb-8">
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr className="bg-slate-900/80 text-slate-400 border-b border-slate-700">
+                                                <th className="p-4 font-bold uppercase text-sm tracking-wider">Hero Name</th>
+                                                <th className="p-4 font-bold uppercase text-sm tracking-wider">Campaign Conquered</th>
+                                                <th className="p-4 font-bold uppercase text-sm tracking-wider">Final Gold</th>
+                                                <th className="p-4 font-bold uppercase text-sm tracking-wider">Date</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {leaderboard.length === 0 ? (
+                                                <tr>
+                                                    <td colSpan="4" className="p-8 text-center text-slate-500 italic bg-slate-800/50">
+                                                        The Hall of Fame stands empty. Will you be the first to claim glory?
+                                                    </td>
+                                                </tr>
+                                            ) : (
+                                                leaderboard.map((entry, idx) => (
+                                                    <tr key={entry.id || idx} className="border-b border-slate-700/50 hover:bg-slate-700/30 transition-colors">
+                                                        <td className="p-4 font-bold text-white flex items-center gap-2">
+                                                            {idx === 0 && <span className="text-amber-400" title="Top Earner">★</span>}
+                                                            {entry.name}
+                                                        </td>
+                                                        <td className="p-4 text-indigo-300">{entry.campaign}</td>
+                                                        <td className="p-4 font-mono text-amber-400 flex items-center gap-1">
+                                                            <CoinsIcon className="w-4 h-4"/> {entry.gold}
+                                                        </td>
+                                                        <td className="p-4 text-slate-400 text-sm">{entry.date}</td>
+                                                    </tr>
+                                                ))
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div className="text-center">
+                                <button 
+                                    onClick={returnToMenu}
+                                    className="bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-8 rounded-lg transition-colors inline-flex items-center gap-2"
+                                >
+                                    Return to Main Menu
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // --- RENDER PHASE: MENU ---
+            if (gamePhase === 'menu') {
+                return (
+                    <div className="min-h-screen bg-slate-900 text-slate-200 font-sans p-4 flex flex-col items-center justify-center relative overflow-hidden">
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                        
+                        <div className="z-10 text-center mb-12 fade-in">
+                            <h1 className="text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-slate-400 tracking-tight mb-4">
+                                Welcome to Mr. Walker's Game
+                            </h1>
+                            <p className="text-xl text-indigo-300">Choose your storyline and begin your adventure.</p>
+                        </div>
+
+                        <div className="z-10 grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl w-full fade-in" style={{animationDelay: '0.1s'}}>
+                            {Object.values(campaigns).map(campaign => (
+                                <button 
+                                    key={campaign.id}
+                                    onClick={() => selectCampaign(campaign.id)}
+                                    className="text-left bg-slate-800 p-8 rounded-2xl border border-slate-700 hover:border-indigo-500 hover:bg-slate-800/80 transition-all group relative overflow-hidden shadow-xl"
+                                >
+                                    <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                    <h2 className="text-3xl font-bold text-white mb-3 relative z-10">{campaign.title}</h2>
+                                    <p className="text-slate-400 text-lg relative z-10">{campaign.description}</p>
+                                    <div className="mt-6 flex items-center gap-2 text-indigo-400 font-bold relative z-10 group-hover:translate-x-2 transition-transform">
+                                        Start Adventure <SwordIcon />
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="z-10 mt-12 fade-in" style={{animationDelay: '0.2s'}}>
+                            <button 
+                                onClick={() => setGamePhase('leaderboard')}
+                                className="flex items-center gap-2 text-amber-400 hover:text-amber-300 font-bold bg-amber-900/20 px-6 py-3 rounded-full border border-amber-700/50 hover:border-amber-500 transition-colors shadow-lg"
+                            >
+                                <TrophyIcon /> View Hall of Fame
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            // --- RENDER PHASE: SHOP ---
+            if (gamePhase === 'shop') {
+                const currentCampaign = campaigns[currentCampaignId];
+                return (
+                    <div className="min-h-screen bg-slate-900 text-slate-200 font-sans p-4 flex justify-center">
+                        <div className="w-full max-w-6xl flex flex-col md:flex-row gap-6">
+                            {renderSidebar()}
+                            
+                            <div className="w-full md:w-2/3 flex flex-col">
+                                <div className="bg-slate-800 rounded-xl p-6 shadow-xl border border-slate-700 flex-1 fade-in relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3"></div>
+                                    
+                                    <div className="flex items-center gap-3 mb-6 relative z-10">
+                                        <StoreIcon className="text-indigo-400 w-8 h-8" />
+                                        <h1 className="text-3xl font-bold text-white tracking-tight">Preparations</h1>
+                                    </div>
+
+                                    <p className="text-lg text-slate-300 leading-relaxed mb-8 relative z-10">
+                                        {!hasStarted 
+                                            ? currentCampaign.merchantText
+                                            : 'The mysterious merchant seems to follow you through the shadows, always ready to trade. "Coin for survival, traveler," they rasps. "My wares are infinite if you have the gold."'}
+                                    </p>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 relative z-10">
+                                        {shopItems.map((item) => {
+                                            const canAfford = character.gold >= item.cost;
+                                            return (
+                                                <div key={item.id} className="bg-slate-900 p-4 rounded-lg border border-slate-700 flex flex-col justify-between">
+                                                    <div>
+                                                        <h3 className="font-bold text-white text-lg">{item.name}</h3>
+                                                        <p className="text-sm text-slate-400 mt-1">{item.desc}</p>
+                                                    </div>
+                                                    <div className="mt-4 flex justify-between items-center">
+                                                        <span className="text-amber-400 font-bold flex items-center gap-1"><CoinsIcon className="w-4 h-4"/> {item.cost}g</span>
+                                                        <button 
+                                                            onClick={() => handlePurchase(item)}
+                                                            disabled={!canAfford}
+                                                            className={`px-4 py-2 rounded-md font-bold text-sm transition-colors ${
+                                                                canAfford ? 'bg-emerald-600 hover:bg-emerald-500 text-white' :
+                                                                'bg-slate-700 text-slate-500 cursor-not-allowed'
+                                                            }`}
+                                                        >
+                                                            Buy Upgrade
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+
+                                    <div className="pt-6 border-t border-slate-700 flex flex-col sm:flex-row gap-4 justify-between relative z-10 sm:items-center">
+                                        <button 
+                                            onClick={returnToMenu}
+                                            className="text-slate-400 hover:text-rose-400 transition-colors text-sm font-bold flex items-center gap-2"
+                                        >
+                                            Quit to Main Menu
+                                        </button>
+                                        <button 
+                                            onClick={() => {
+                                                if (!hasStarted) {
+                                                    startGame();
+                                                } else {
+                                                    setGamePhase('story');
+                                                    addLog("You step away from the merchant and resume your adventure.", 'info');
+                                                }
+                                            }} 
+                                            className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-8 rounded-lg transition-colors flex justify-center items-center gap-2 shadow-lg shadow-indigo-900/20"
+                                        >
+                                            {hasStarted ? <><SwordIcon /> Resume Adventure</> : <><SwordIcon /> Enter {currentCampaign.title}</>}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // --- RENDER PHASE: STORY ---
+            const currentNode = storyNodes[currentNodeId];
+            const isGameOver = currentNode.choices.length === 0;
+            const isVictory = isGameOver && character.hp > 0;
+
+            return (
+                <div className="min-h-screen bg-slate-900 text-slate-200 font-sans p-4 flex justify-center">
+                    <div className="w-full max-w-6xl flex flex-col md:flex-row gap-6">
+                        {renderSidebar()}
+                        
+                        <div className="w-full md:w-2/3 flex flex-col">
+                            <div className="bg-slate-800 rounded-xl p-6 md:p-10 shadow-xl border border-slate-700 flex-1 relative overflow-hidden">
+                                {/* Story Visual Accent */}
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-500 opacity-50"></div>
+
+                                {/* Top Navigation Bar */}
+                                {(!isGameOver && !rollingStatus) && (
+                                    <div className="flex justify-between items-center mb-6 border-b border-slate-700 pb-4 relative z-10 fade-in">
+                                        <button 
+                                            onClick={() => { 
+                                                setGamePhase('shop'); 
+                                                addLog("You retreat to the merchant's camp.", 'info'); 
+                                            }} 
+                                            className="text-sm bg-amber-600/20 hover:bg-amber-600/40 text-amber-400 border border-amber-600/50 px-4 py-2 rounded-lg flex items-center gap-2 transition-colors font-bold shadow-sm"
+                                        >
+                                            <StoreIcon className="w-4 h-4" /> Visit Shop
+                                        </button>
+                                        <button 
+                                            onClick={returnToMenu} 
+                                            className="text-sm bg-rose-900/20 hover:bg-rose-900/40 text-rose-400 border border-rose-700/50 px-4 py-2 rounded-lg transition-colors font-bold shadow-sm"
+                                        >
+                                            Quit to Menu
+                                        </button>
+                                    </div>
+                                )}
+
+                                <div key={currentNodeId} className="fade-in">
+                                    <div className="prose prose-invert max-w-none mb-8">
+                                        {currentNode.narrative.map((p, i) => (
+                                            <p key={i} className="text-lg md:text-xl text-slate-300 leading-relaxed mb-4">{p}</p>
+                                        ))}
+                                    </div>
+
+                                    <div className="bg-slate-900 p-4 rounded-lg border-l-4 border-indigo-500 mb-8 shadow-inner">
+                                        <p className="text-indigo-200 font-medium">{currentNode.situation}</p>
+                                    </div>
+
+                                    {/* ROLLING ANIMATION STATE */}
+                                    {rollingStatus === 'rolling' && (
+                                        <div className="mt-8 p-8 bg-slate-900 rounded-xl border border-indigo-500/50 text-center pop-in flex flex-col items-center shadow-[0_0_30px_rgba(99,102,241,0.15)]">
+                                            <DiceIcon className="w-16 h-16 text-indigo-400 mb-4 animate-dramatic-roll" />
+                                            <h3 className="text-2xl font-bold text-white mb-2">Rolling {rollState.stat} Check</h3>
+                                            <p className="text-indigo-300 font-mono">Target DC: {rollState.dc}</p>
+                                        </div>
+                                    )}
+
+                                    {/* ROLL RESULT STATE */}
+                                    {rollingStatus === 'result' && (
+                                        <div className="mt-8 p-8 bg-slate-900 rounded-xl border border-slate-700 text-center pop-in flex flex-col items-center">
+                                            <DiceIcon className="w-16 h-16 text-slate-500 mb-4" />
+                                            <h3 className="text-2xl font-bold text-white mb-4 font-mono">
+                                                {rollState.base} <span className="text-slate-500">+ {rollState.mod}</span> = <span className="text-3xl">{rollState.result}</span>
+                                            </h3>
+                                            <div className={`text-4xl font-black uppercase tracking-widest pop-in ${rollState.success ? "text-emerald-500" : "text-rose-500"}`}>
+                                                {rollState.success ? "SUCCESS!" : "FAILURE!"}
+                                            </div>
+                                            <p className={`mt-4 font-bold ${rollState.success ? "text-emerald-400" : "text-rose-400"}`}>
+                                                {rollState.success ? `+1 ${rollState.stat}` : `-1 ${rollState.stat}`}
+                                            </p>
+                                            <p className="text-slate-500 mt-6 animate-pulse text-sm font-bold uppercase tracking-wider">Continuing...</p>
+                                        </div>
+                                    )}
+
+                                    {/* GAME OVER STATE */}
+                                    {isGameOver && !rollingStatus && (
+                                        <div className="mt-8 text-center pt-8 border-t border-slate-700 fade-in flex flex-col items-center">
+                                            
+                                            {/* DEATH UI */}
+                                            {!isVictory && (
+                                                <div className="mb-8 p-6 bg-rose-900/20 border border-rose-500/50 rounded-lg inline-block w-full max-w-md">
+                                                    <h3 className="text-2xl font-bold text-rose-500 flex items-center justify-center gap-2 mb-2">
+                                                        <HeartIcon className="w-8 h-8"/> You have perished.
+                                                    </h3>
+                                                    <p className="text-rose-400 text-sm">Your health reached 0. Your story ends here, unrecorded by history.</p>
+                                                </div>
+                                            )}
+
+                                            {/* VICTORY UI (Leaderboard Entry) */}
+                                            {isVictory && (
+                                                <div className="mb-8 p-6 bg-emerald-900/20 border border-emerald-500/50 rounded-xl shadow-[0_0_30px_rgba(16,185,129,0.1)] w-full max-w-md">
+                                                    <h3 className="text-2xl font-black text-emerald-400 flex items-center justify-center gap-2 mb-2 uppercase tracking-wide">
+                                                        <TrophyIcon className="w-8 h-8"/> Victory!
+                                                    </h3>
+                                                    <p className="text-emerald-300/80 mb-6">You survived the campaign and claimed the artifact!</p>
+                                                    
+                                                    {!hasSubmittedScore ? (
+                                                        <div className="flex flex-col gap-3">
+                                                            <p className="text-sm font-bold text-slate-300 text-left">Record your name in the Hall of Fame:</p>
+                                                            <input 
+                                                                type="text" 
+                                                                placeholder="Enter Hero Name..." 
+                                                                value={playerName}
+                                                                onChange={(e) => setPlayerName(e.target.value)}
+                                                                maxLength={20}
+                                                                className="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                                                            />
+                                                            <button 
+                                                                onClick={submitToLeaderboard}
+                                                                disabled={!playerName.trim()}
+                                                                className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold py-3 px-4 rounded-lg transition-colors mt-2"
+                                                            >
+                                                                Save to Cloud Leaderboard
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="bg-slate-900/50 p-4 rounded-lg border border-emerald-500/30">
+                                                            <p className="text-emerald-400 font-bold">Your legacy is secured!</p>
+                                                            <p className="text-slate-400 text-sm mt-1">Check the Hall of Fame from the main menu.</p>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            <div className="flex flex-col md:flex-row gap-4 justify-center w-full max-w-md">
+                                                <button onClick={restartGame} className="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-lg transition-colors">
+                                                    <RefreshIcon /> Try Again
+                                                </button>
+                                                <button onClick={returnToMenu} className="flex-1 inline-flex items-center justify-center gap-2 bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-6 rounded-lg transition-colors">
+                                                    Return to Menu
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                    
+                                    {/* CHOICES STATE */}
+                                    {!isGameOver && !rollingStatus && (
+                                        <div className="space-y-3 mt-4 fade-in">
+                                            {currentNode.choices.map((choice) => (
+                                                <button 
+                                                    key={choice.id}
+                                                    onClick={() => handleChoice(choice)}
+                                                    className="w-full text-left bg-slate-700/50 hover:bg-slate-700 p-4 rounded-lg border border-slate-600 hover:border-indigo-400 transition-all group flex items-center justify-between"
+                                                >
+                                                    <span className="text-white md:text-lg group-hover:translate-x-1 transition-transform">{choice.text}</span>
+                                                    
+                                                    {choice.type !== 'Safe' && (
+                                                        <div className="flex flex-col items-end shrink-0 ml-4">
+                                                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{choice.type}</span>
+                                                            <span className={`text-sm font-bold flex items-center gap-1 ${
+                                                                choice.stat === 'STR' || choice.stat === 'CON' ? 'text-rose-400' :
+                                                                choice.stat === 'DEX' ? 'text-emerald-400' :
+                                                                'text-indigo-400'
+                                                            }`}>
+                                                                <DiceIcon className="w-3 h-3" /> {choice.stat} Check (DC {choice.dc})
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
